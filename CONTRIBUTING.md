@@ -2,7 +2,7 @@
 
 <!-- Copy this file to the top-level of your GitHub repository and name it "CONTRIBUTING.md" _before_ editing it. -->
 
-This project had its genesis in the LTER [Synthesis Skills for Early Career Researchers](https://lter.github.io/ssecr/) course of 2026. The original project group (<mark>\[insert names here\]</mark>) developed the idea, gathered data... <mark>\[fill in here however far you have gotten/expect to get in the course\]</mark>. These guidelines articulate how we, as a group, have agreed to share intellectual credit for project outputs both during the course and in any related project work that may take place after the course has ended.
+This project had its genesis in the LTER [Synthesis Skills for Early Career Researchers](https://lter.github.io/ssecr/) course of 2026. The original project group (Abby Hay, Nathalie Triches, Taylor Michael, Ida-Lie-Nielsen, Mauricio Toro) developed the idea, gathered data, start a preliminary analysis. These guidelines articulate how we, as a group, have agreed to share intellectual credit for project outputs both during the course and in any related project work that may take place after the course has ended.
 
 The headings and prompts below are intended to guide and facilitate substantive group discussion, **not** to constrain group decision making. There is no wrong way to do this except to avoid the conversation.
 
@@ -10,9 +10,9 @@ The headings and prompts below are intended to guide and facilitate substantive 
 
 Core products are those directly underpinned by the course-related research question, data acquisition, and processing.
 
-- *What is your group definition of a core product?*
-- *What type of contribution warrants authorship of core products? Is group membership sufficient?*
-- *Are there different requirements for data products than papers?* *How will you determine author order?*
+- *What is your group definition of a core product?* Data and code publication, manuscript, presentations.
+- *What type of contribution warrants authorship of core products? Is group membership sufficient?* Contributing in at least the of the categories of the [**CRediT**](https://doi.org/10.1087/20150211)
+- *Are there different requirements for data products than papers?* *How will you determine author order?* It can be _Alphabetically_, Github metrics for code, relevance for professional development, # of notes in meeting notes, leaders and data curators at the beginning-end and contributors in the middle. 
   - Note that different disciplines have different conventions regarding the meaning of author order. Be sure you understand how it will be interpreted in the relevant fields and journals
 - *If you use a [CRediT](https://doi.org/10.1087/20150211) or other framework for documenting contributions, this is a good place to link it.*
 
