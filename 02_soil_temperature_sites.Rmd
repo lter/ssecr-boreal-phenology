@@ -1,0 +1,215 @@
+---
+title: "Which sites have soil temperature data?"
+output: html_document
+---
+
+This analysis starts from the existing `all_sites` dataframe, which combines AmeriFlux and FLUXNET daily data.
+
+## Load packages and data
+
+```{r load}
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(ggplot)
+library(scales)
+
+# all_sites must already exist in your R environment.
+dim(all_sites)
+```
+
+## Soil temperature columns
+
+Columns such as `TS_F_MDS_1`, `TS_F_MDS_2`, etc. contain soil temperature measurements at different layers.
+
+The layer number is site-specific and does not necessarily correspond to the same depth across sites.
+
+QC columns are excluded.
+
+```{r ts-columns}
+ts_cols <- grep("^TS_F_MDS_[0-9]+$", names(all_sites), value = TRUE)
+
+# List available soil temperature columns
+ts_cols
+
+if (length(ts_cols) == 0) {
+  stop("No TS_F_MDS_n columns found in all_sites.")
+}
+```
+
+## Prepare dates and identify sites
+
+The `TIMESTAMP` column is numeric in YYYYMMDD format.
+
+We convert it into an actual Date variable.
+
+```{r prepare-data}
+all_sites_clean <- all_sites %>%
+  mutate(
+    date = as.Date(as.character(TIMESTAMP), format = "%Y%m%d")
+  )
+
+# Check dates
+summary(all_sites_clean$date)
+
+# Number of unique sites
+n_distinct(all_sites_clean$file)
+```
+
+## Per site and layer: amount of soil temperature data
+
+We reshape the data into long format and calculate:
+
+- Number of days with non-missing soil temperature
+- First date with measurements
+- Last date with measurements
+
+```{r ts-sites}
+ts_data <- all_sites_clean %>%
+  select(file, date, all_of(ts_cols)) %>%
+  pivot_longer(
+    cols = all_of(ts_cols),
+    names_to = "layer",
+    values_to = "ts"
+  ) %>%
+  filter(!is.na(ts), !is.na(date)) %>%
+  group_by(file, layer) %>%
+  summarise(
+    n_days = n(),
+    first_date = min(date),
+    last_date = max(date),
+    .groups = "drop"
+  ) %>%
+  arrange(file, layer)
+
+# Display results
+ts_data %>% print(n = Inf)
+```
+
+## Which sites have soil temperature, which do not?
+
+A site is classified as having soil temperature if at least one of its TS_F_MDS_n columns contains a non-missing value.
+
+```{r ts-summary}
+sites_with <- sort(unique(ts_data$file))
+
+all_site_names <- sort(unique(all_sites$file))
+
+sites_without <- setdiff(all_site_names, sites_with)
+
+message(
+  length(sites_with),
+  " sites with soil temperature data, ",
+  length(sites_without),
+  " without."
+)
+
+# Sites without soil temperature
+sites_without
+```
+
+## Number of soil temperature layers per site
+
+```{r layer-summary}
+layers_per_site <- ts_data %>%
+  count(file, name = "n_layers") %>%
+  arrange(desc(n_layers))
+
+layers_per_site %>% print(n = Inf)
+
+# Distribution: how many sites have 1, 2, 3, etc. layers?
+layers_per_site %>%
+  count(n_layers, name = "n_sites") %>%
+  arrange(n_layers)
+```
+
+## Export results
+
+```{r export}
+write.csv(
+  ts_data,
+  "/home/ntriches/Nextcloud/aniwa/04_manuscripts/ssecr_synthesis/soil_temperature_per_site_and_layer.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  data.frame(file = sites_without),
+  "/home/ntriches/Nextcloud/aniwa/04_manuscripts/ssecr_synthesis/sites_without_soil_temperature.csv",
+  row.names = FALSE
+)
+
+write.csv(
+  layers_per_site,
+  "/home/ntriches/Nextcloud/aniwa/04_manuscripts/ssecr_synthesis/soil_temperature_layers_per_site.csv",
+  row.names = FALSE
+)
+```
+
+
+## Soil temperature availability heatmap
+
+```{r ts-heatmap, fig.width=14, fig.height=16, dpi=300}
+
+library(ggplot2)
+library(scales)
+
+# Extract year and determine whether data exist
+ts_yearly <- all_sites_clean %>%
+  select(file, date, all_of(ts_cols)) %>%
+  pivot_longer(
+    cols = all_of(ts_cols),
+    names_to = "layer",
+    values_to = "ts"
+  ) %>%
+  filter(!is.na(ts), !is.na(date)) %>%
+  mutate(year = as.integer(format(date, "%Y"))) %>%
+  group_by(file, year) %>%
+  summarise(
+    n_measurements = n(),
+    .groups = "drop"
+  )
+
+# Order sites by first year of availability
+site_order <- ts_yearly %>%
+  group_by(file) %>%
+  summarise(first_year = min(year), .groups = "drop") %>%
+  arrange(first_year) %>%
+  pull(file)
+
+ts_yearly <- ts_yearly %>%
+  mutate(file = factor(file, levels = site_order))
+
+# Plot
+ggplot(ts_yearly, aes(x = year, y = file)) +
+  geom_tile(
+    fill = "steelblue",
+    colour = "white",
+    linewidth = 0.2
+  ) +
+  scale_x_continuous(
+    breaks = pretty_breaks(n = 15),
+    expand = c(0, 0)
+  ) +
+  labs(
+    title = "Annual soil temperature data availability",
+    subtitle = "A coloured cell indicates at least one non-missing TS measurement during that year",
+    x = "Year",
+    y = "Site (file)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.y = element_text(size = 15),
+    axis.text.x = element_text(size = 15, angle = 45, hjust = 1),
+    plot.title = element_text(face = "bold", size = 15)
+  )
+
+ggsave(
+  filename = "/home/ntriches/Nextcloud/aniwa/04_manuscripts/ssecr_synthesis/soil_temperature_heatmap.png",
+  width = 14,
+  height = 16,
+  units = "in",
+  dpi = 300
+)
+
+```

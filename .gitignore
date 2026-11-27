@@ -2,6 +2,9 @@
 .Rhistory
 .Rapp.history
 
+# Data folder
+input_manual
+
 # Session Data files
 .RData
 
