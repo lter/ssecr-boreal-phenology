@@ -91,3 +91,7 @@ vignettes/*.pdf
 # data/
 # graphs/
 input/
+00_output/
+01_output/
+02_output/
+03_output/
