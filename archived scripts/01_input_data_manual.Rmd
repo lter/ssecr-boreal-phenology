@@ -1,0 +1,110 @@
+---
+title: "Import FLUXNET daily data from manually downloaded folders"
+output: html_document
+---
+
+This is the local version of the import script. It does not use Google Drive.
+The FLUXNET folders were downloaded in the browser and unzipped into
+`input_manual/`. Only the daily files with `FLUXNET_FLUXMET_DD` in the name are
+read, for example `ICOS_FI-Var_FLUXNET_FLUXMET_DD_2016-2025_v1.3_r1.csv`.
+All other files (half-hourly, ERA5, BIF, ...) are ignored.
+
+## Load packages
+
+```{r packages}
+# install.packages(c("readr", "dplyr"))
+library(readr)
+library(dplyr)
+```
+
+## Settings
+
+```{r settings}
+manual_dir <- "input_manual"   # folder with the unzipped FLUXNET folders
+input_dir  <- "input"          # cache: one .rds per file, so re-runs are fast
+dir.create(input_dir, showWarnings = FALSE)
+
+# Matches e.g. AMF_CA-ARB_FLUXNET_FLUXMET_DD_2011-2024_v1.3_r1.csv
+# The "_DD_" makes sure only the daily files match (not HH, WW, MM or YY)
+keep_pattern <- "FLUXNET_FLUXMET_DD_.*\\.csv$"
+```
+
+## Find the files
+
+```{r find-files}
+csv_paths <- list.files(manual_dir, pattern = keep_pattern,
+                        recursive = TRUE, full.names = TRUE)
+csv_paths <- csv_paths[!grepl("__MACOSX", csv_paths)]   # junk from zips made on a Mac
+
+# Check: the same file name in two different folders?
+dups <- basename(csv_paths)[duplicated(basename(csv_paths))]
+if(length(dups) > 0){
+  warning("Same file name found in more than one folder (only the first is used): ",
+          paste(unique(dups), collapse = ", "))
+  csv_paths <- csv_paths[!duplicated(basename(csv_paths))]
+}
+
+message(length(csv_paths), " FLUXMET_DD files found")
+basename(csv_paths)
+```
+
+## Read the files
+
+Each file is read once and saved as `.rds` in `input/`. On later runs the `.rds`
+is used, unless the csv is newer. In FLUXNET files, missing values are coded as
+`-9999`, so they are turned into `NA` here.
+
+```{r read-files}
+data_list <- list()
+
+for(f in csv_paths){
+  file_name <- basename(f)
+  rds_path  <- file.path(input_dir, sub("\\.csv$", ".rds", file_name))
+
+  if(!file.exists(rds_path) || file.mtime(rds_path) < file.mtime(f)){
+    message("Reading: ", file_name)
+    dat <- readr::read_csv(f, na = c("", "NA", "-9999"), show_col_types = FALSE)
+    saveRDS(dat, rds_path)
+  } else {
+    message("Up to date, skipping: ", file_name)
+    dat <- readRDS(rds_path)
+  }
+
+  data_list[[file_name]] <- dat
+}
+```
+
+## Check what was imported
+
+```{r check}
+# One row per site: file, site ID, number of days, first and last date
+overview <- tibble::tibble(
+  file  = names(data_list),
+  # site ID is the second part of the name, e.g. "FI-Var" in ICOS_FI-Var_FLUXNET_...
+  site  = sub("^[A-Za-z0-9]+_([A-Za-z0-9-]+)_FLUXNET.*", "\\1", names(data_list)),
+  rows  = vapply(data_list, nrow, integer(1)),
+  cols  = vapply(data_list, ncol, integer(1)),
+  first = vapply(data_list, function(x) as.character(min(x$TIMESTAMP, na.rm = TRUE)), character(1)),
+  last  = vapply(data_list, function(x) as.character(max(x$TIMESTAMP, na.rm = TRUE)), character(1))
+)
+overview
+
+# Pull out a single data frame by its file name, e.g.:
+# my_data <- data_list[["ICOS_FI-Var_FLUXNET_FLUXMET_DD_2016-2025_v1.3_r1.csv"]]
+```
+
+## Optional: stack all sites into one table
+
+Different FLUXNET releases can have different columns. `bind_rows()` fills
+missing ones with `NA`. TIMESTAMP is a number like 20160131 and is converted to
+a date. Set `eval = TRUE` to run this chunk.
+
+```{r combine, eval = FALSE}
+all_sites <- dplyr::bind_rows(data_list, .id = "file") |>
+  dplyr::mutate(
+    site = sub("^[A-Za-z0-9]+_([A-Za-z0-9-]+)_FLUXNET.*", "\\1", file),
+    date = as.Date(as.character(TIMESTAMP), format = "%Y%m%d")
+  )
+
+dim(all_sites)
+```
