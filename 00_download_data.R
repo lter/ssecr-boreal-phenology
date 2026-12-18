@@ -1,6 +1,8 @@
 # ==============================================================================
 # SSECR Arctic-Boreal synthesis group
-# Author of this script:
+# Author of this script: Taylor Michael
+# Contributors to this script:
+
 # Aim of this script: Download the flux data from the shared Google Drive
 #                     folder, unzip it and save it to 00_output/00_raw_data
 # AI use: For this script, the author used the claude.ai chat interface
@@ -38,7 +40,6 @@ source("helper_functions.R")
 # FLUXNET_data). If so, remove the # in front of it.
 drive_folder_ids <- c(
   fluxnet_data  = "1nCv5vN4exgnU9f8yHEg7eEC77oaL4y2R"
-  # , project_folder = "1IFOJOUNOeNzQ35feaRyhcOSVgZCa6odZ"
 )
 
 make_dirs(paths$raw, paths$raw_qa)
@@ -117,13 +118,13 @@ drive_files <- drive_files |>
       !is.na(last_drive_modified) &
       last_drive_modified >= drive_modified &
       # zips are unzipped again if the selection of files to keep changed
-      (!is_zip | coalesce(keep_pattern == keep_in_zip, FALSE))
+      (!is_zip | coalesce(keep_pattern == keep_in_zip, FALSE)) #check against only the daily (_DD) data
   )
 
 message(sum(!drive_files$up_to_date), " files are new or changed and will be downloaded")
 
 
-# Download and unzip -----------------------------------------------------------
+# Download and unzip (only download new or changed files) -----------------------------------------------------------
 
 status <- character(nrow(drive_files))
 
@@ -142,7 +143,7 @@ for (i in seq_len(nrow(drive_files))) {
 
     files_in_zip <- unzip(temp_zip, list = TRUE)$Name
     files_keep <- files_in_zip[
-      str_detect(files_in_zip, keep_in_zip) &
+      str_detect(files_in_zip, keep_in_zip) & #only keep daily (_DD) data
         !str_detect(files_in_zip, "__MACOSX") &   # junk from zips made on a Mac
         !str_ends(files_in_zip, "/")              # folders inside the zip
     ]
@@ -179,3 +180,4 @@ download_log <- drive_files |>
 write_qa(download_log, log_path)
 
 count(download_log, status)
+#33 files, one of which is the metadata file, 32 flux sites
